@@ -29,6 +29,7 @@ PLANNER_PROMPT_TEMPLATE = """
 ```
 """
 
+# 1.生成步骤，规划
 class Planner:
     def __init__(self, llm_client: HelloAgentsLLM):
         self.llm_client = llm_client
@@ -74,6 +75,22 @@ EXECUTOR_PROMPT_TEMPLATE = """
 请仅输出针对“当前步骤”的回答:
 """
 
+# 2.拿到plan，循环执行每个步骤，计算每个步骤的答案
+"""
+****Executor 不用像 ReAct 一样解析回复：******
+
+- 假如目标问题是：“一个水果店周一卖出了15个苹果。周二卖出的苹果数量是周一的两倍。周三卖出的数量比周二少了5个。请问这三天总共卖出了多少个苹果？”
+- 将问题分解为三个独立的计算步骤（计算周二销量、计算周三销量、计算总销量）。
+
+1.Executor.execute()：
+完成当前指定步骤，只输出这一步的答案（见prompt），可能是回答“计算周二销量”，可能返回“30”。然后把30追加到history上。
+
+所有回答遵循同一个plan，每次都会用新的history重新构建prompt
+
+2.ReActAgent.run()：
+没有plan，所以不知道下一步，不止要返回回答，还要加上下一步:Action + Observation
+
+"""
 class Executor:
     def __init__(self, llm_client: HelloAgentsLLM):
         self.llm_client = llm_client
@@ -85,6 +102,7 @@ class Executor:
         print("\n--- 正在执行计划 ---")
         for i, step in enumerate(plan, 1):
             print(f"\n-> 正在执行步骤 {i}/{len(plan)}: {step}")
+            # 用新的history重新构建prompt
             prompt = EXECUTOR_PROMPT_TEMPLATE.format(
                 question=question, plan=plan, history=history if history else "无", current_step=step
             )
@@ -99,6 +117,8 @@ class Executor:
         return final_answer
 
 # --- 4. 智能体 (Agent) 整合 ---
+
+# 3.把Planner和Executor结合起来
 class PlanAndSolveAgent:
     def __init__(self, llm_client: HelloAgentsLLM):
         self.llm_client = llm_client
@@ -107,11 +127,15 @@ class PlanAndSolveAgent:
 
     def run(self, question: str):
         print(f"\n--- 开始处理问题 ---\n问题: {question}")
+        #3.1 先plan
         plan = self.planner.plan(question)
+
         if not plan:
             print("\n--- 任务终止 --- \n无法生成有效的行动计划。")
             return
+        #3.2 接收plan再执行每个步骤
         final_answer = self.executor.execute(question, plan)
+
         print(f"\n--- 任务完成 ---\n最终答案: {final_answer}")
 
 # --- 5. 主函数入口 ---
@@ -120,6 +144,7 @@ if __name__ == '__main__':
         llm_client = HelloAgentsLLM()
         agent = PlanAndSolveAgent(llm_client)
         question = "一个水果店周一卖出了15个苹果。周二卖出的苹果数量是周一的两倍。周三卖出的数量比周二少了5个。请问这三天总共卖出了多少个苹果？"
+        
         agent.run(question)
     except ValueError as e:
         print(e)

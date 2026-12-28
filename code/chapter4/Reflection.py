@@ -104,19 +104,24 @@ class ReflectionAgent:
         print(f"\n--- 开始处理任务 ---\n任务: {task}")
 
         # --- 1. 初始执行 ---
+        # 1.1 开始生成第一代的原始回答，并放进memory
         print("\n--- 正在进行初始尝试 ---")
         initial_prompt = INITIAL_PROMPT_TEMPLATE.format(task=task)
+        # 1.2 llm生成回答 + memory
         initial_code = self._get_llm_response(initial_prompt)
         self.memory.add_record("execution", initial_code)
 
         # --- 2. 迭代循环：反思与优化 ---
+        """ Reflect的核心： 迭代  """
         for i in range(self.max_iterations):
             print(f"\n--- 第 {i+1}/{self.max_iterations} 轮迭代 ---")
 
             # a. 反思
             print("\n-> 正在进行反思...")
+            # 2.1 从memory读取上一次的回答，
             last_code = self.memory.get_last_execution()
             reflect_prompt = REFLECT_PROMPT_TEMPLATE.format(task=task, code=last_code)
+            #2.2 llm生成反馈 + memory
             feedback = self._get_llm_response(reflect_prompt)
             self.memory.add_record("reflection", feedback)
 
@@ -126,6 +131,7 @@ class ReflectionAgent:
                 break
 
             # c. 优化
+            # 根据上一次的回答，和对应的反馈，重新回答，并加到memory
             print("\n-> 正在进行优化...")
             refine_prompt = REFINE_PROMPT_TEMPLATE.format(
                 task=task,

@@ -6,6 +6,8 @@ import os
 from serpapi import SerpApiClient
 from typing import Dict, Any
 
+# search(query) 是具体的工具
+# 
 def search(query: str) -> str:
     """
     一个基于SerpApi的实战网页搜索引擎工具。
@@ -57,9 +59,11 @@ class ToolExecutor:
     def __init__(self):
         self.tools: Dict[str, Dict[str, Any]] = {}
 
+    # 例如：toolExecutor.registerTool("Search", search_description, search函数)
+    # func：是具体的工具函数
     def registerTool(self, name: str, description: str, func: callable):
         """
-        向工具箱中注册一个新工具。
+        1.向工具箱中注册一个新工具。
         """
         if name in self.tools:
             print(f"警告：工具 '{name}' 已存在，将被覆盖。")
@@ -69,13 +73,14 @@ class ToolExecutor:
 
     def getTool(self, name: str) -> callable:
         """
-        根据名称获取一个工具的执行函数。
+        2.根据名称获取一个工具的执行函数。
         """
         return self.tools.get(name, {}).get("func")
 
     def getAvailableTools(self) -> str:
         """
-        获取所有可用工具的格式化描述字符串。
+        3.获取所有可用工具的格式化说明str。
+        把工具名和描述拼成一段字符串，调用模型之前，把工具说明放进 prompt，让模型知道可以选什么
         """
         return "\n".join([
             f"- {name}: {info['description']}" 
@@ -98,11 +103,13 @@ if __name__ == '__main__':
 
     # 4. 智能体的Action调用，这次我们问一个实时性的问题
     print("\n--- 执行 Action: Search['英伟达最新的GPU型号是什么'] ---")
+
     tool_name = "Search"
     tool_input = "英伟达最新的GPU型号是什么"
 
     tool_function = toolExecutor.getTool(tool_name)
     if tool_function:
+        # 调用Search工具，进行搜索
         observation = tool_function(tool_input)
         print("--- 观察 (Observation) ---")
         print(observation)
